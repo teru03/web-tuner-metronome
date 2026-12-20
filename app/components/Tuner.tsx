@@ -16,10 +16,29 @@ interface TunerProps {
   onActiveChange?: (isActive: boolean) => void
 }
 
+const MIN_DB_FLOOR = -60
+const MAX_DB_CEIL = 0
+const DEFAULT_MIN_DB = -45
+const MIN_VALID_FREQ = 27.5
+const MAX_VALID_FREQ = 4186
+const FREQ_BUFFER_SIZE = 3
+const SILENCE_RESET_FRAMES = 5
+
+const dbToPercent = (db: number) => {
+  return Math.min(100, Math.max(0, ((db - MIN_DB_FLOOR) / (MAX_DB_CEIL - MIN_DB_FLOOR)) * 100))
+}
+
+const getMedian = (values: number[]) => {
+  const sorted = [...values].sort((a, b) => a - b)
+  const mid = Math.floor(sorted.length / 2)
+  return sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid]
+}
+
 export default function Tuner({ onActiveChange }: TunerProps) {
   const [a4, setA4] = useState(442)
   const [isAutoMode, setIsAutoMode] = useState(true)
   const [isTunerActive, setIsTunerActive] = useState(false)
+  const [minDb, setMinDb] = useState(DEFAULT_MIN_DB)
   const [currentNote, setCurrentNote] = useState<Note>({
     name: 'A',
     frequency: 442,
@@ -35,8 +54,16 @@ export default function Tuner({ onActiveChange }: TunerProps) {
   const notesListRef = useRef<HTMLDivElement>(null)
   const frequencyRef = useRef<HTMLDivElement>(null)
   const notesWrapperRef = useRef<HTMLDivElement>(null)
+  const levelBarRef = useRef<HTMLDivElement>(null)
+  const minDbRef = useRef(DEFAULT_MIN_DB)
+  const recentFrequenciesRef = useRef<number[]>([])
+  const silenceFramesRef = useRef(0)
 
   const noteStrings = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
+
+  useEffect(() => {
+    minDbRef.current = minDb
+  }, [minDb])
 
   useEffect(() => {
     onActiveChange?.(isTunerActive)
@@ -48,6 +75,15 @@ export default function Tuner({ onActiveChange }: TunerProps) {
       const newA4 = parseInt(savedA4)
       setA4(newA4)
       setA4Input(String(newA4))
+    }
+    const savedMinDb = localStorage.getItem('tunerMinDb')
+    if (savedMinDb) {
+      const parsedMinDb = parseInt(savedMinDb, 10)
+      if (!isNaN(parsedMinDb)) {
+        const validatedMinDb = Math.min(-10, Math.max(MIN_DB_FLOOR, parsedMinDb))
+        setMinDb(validatedMinDb)
+        minDbRef.current = validatedMinDb
+      }
     }
   }, [])
 
@@ -152,8 +188,45 @@ export default function Tuner({ onActiveChange }: TunerProps) {
         scriptProcessor.connect(audioContext.destination)
 
         scriptProcessor.addEventListener('audioprocess', (event) => {
-          const frequency = pitchDetector.do(event.inputBuffer.getChannelData(0))
-          if (frequency && isAutoMode) {
+          const input = event.inputBuffer.getChannelData(0)
+
+          let sumSquares = 0
+          for (let i = 0; i < input.length; i++) {
+            sumSquares += input[i] * input[i]
+          }
+          const rms = Math.sqrt(sumSquares / input.length)
+          const db = 20 * Math.log10(Math.max(rms, 1e-6))
+          const isAboveThreshold = db >= minDbRef.current
+
+          if (levelBarRef.current) {
+            levelBarRef.current.style.width = `${dbToPercent(db)}%`
+            levelBarRef.current.style.backgroundColor = isAboveThreshold ? '#68be8d' : '#80989b'
+          }
+
+          if (!isAboveThreshold) {
+            silenceFramesRef.current += 1
+            if (silenceFramesRef.current >= SILENCE_RESET_FRAMES) {
+              recentFrequenciesRef.current = []
+            }
+            return
+          }
+
+          silenceFramesRef.current = 0
+          const rawFrequency = pitchDetector.do(input)
+          if (
+            rawFrequency &&
+            Number.isFinite(rawFrequency) &&
+            rawFrequency >= MIN_VALID_FREQ &&
+            rawFrequency <= MAX_VALID_FREQ &&
+            isAutoMode
+          ) {
+            const buffer = recentFrequenciesRef.current
+            buffer.push(rawFrequency)
+            if (buffer.length > FREQ_BUFFER_SIZE) {
+              buffer.shift()
+            }
+            const frequency = getMedian(buffer)
+
             const noteValue = getNote(frequency)
             const noteName = noteStrings[noteValue % 12]
             const octave = Math.floor(noteValue / 12) - 1
@@ -190,6 +263,12 @@ export default function Tuner({ onActiveChange }: TunerProps) {
         tunerRef.current.scriptProcessor?.disconnect()
         tunerRef.current.analyser?.disconnect()
         tunerRef.current = null
+      }
+      recentFrequenciesRef.current = []
+      silenceFramesRef.current = 0
+      if (levelBarRef.current) {
+        levelBarRef.current.style.width = '0%'
+        levelBarRef.current.style.backgroundColor = '#80989b'
       }
       setIsTunerActive(false)
     } else {
@@ -319,6 +398,33 @@ export default function Tuner({ onActiveChange }: TunerProps) {
         </div>
         <div className="frequency" ref={frequencyRef}>
           <span>Hz</span>
+        </div>
+        <div className="tuner-threshold">
+          <div className="tuner-threshold-header">
+            <label htmlFor="tuner-min-db">入力しきい値</label>
+            <span>{minDb} dB</span>
+          </div>
+          <div className="tuner-level-meter">
+            <div className="tuner-level-bar" ref={levelBarRef}></div>
+            <div
+              className="tuner-level-threshold"
+              style={{ left: `${dbToPercent(minDb)}%` }}
+            ></div>
+          </div>
+          <input
+            id="tuner-min-db"
+            type="range"
+            min={MIN_DB_FLOOR}
+            max={-10}
+            step={1}
+            value={minDb}
+            onChange={(e) => {
+              const value = parseInt(e.target.value, 10)
+              setMinDb(value)
+              localStorage.setItem('tunerMinDb', value.toString())
+            }}
+            className="tuner-threshold-slider"
+          />
         </div>
 
         {isCustomKeyboardOpen && (

@@ -301,6 +301,57 @@ body {
   margin-left: 0.25em;
 }
 
+.tuner-threshold {
+  width: 100%;
+  max-width: 400px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-family: arial;
+  font-size: 13px;
+  color: #ebf6f7;
+}
+
+.tuner-threshold-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.tuner-level-meter {
+  position: relative;
+  width: 100%;
+  height: 8px;
+  background-color: #4a4e47;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.tuner-level-bar {
+  width: 0%;
+  height: 100%;
+  background-color: #80989b;
+  transition: width 0.05s linear;
+}
+
+.tuner-level-threshold {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background-color: #ebf6f7;
+  transform: translateX(-1px);
+  pointer-events: none;
+}
+
+.tuner-threshold-slider {
+  width: 100%;
+  margin: 0;
+  accent-color: #68be8d;
+  cursor: pointer;
+}
+
 .meter {
   position: relative;
   width: 100%;
