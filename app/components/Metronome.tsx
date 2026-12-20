@@ -215,13 +215,9 @@ export default function Metronome({ onActiveChange }: MetronomeProps) {
 
   const handleKeyPress = (key: string) => {
     if (key === 'clear') {
-      setTempoInput('0');
+      setTempoInput('');
     } else if (key === 'backspace') {
-      if (tempoInput.length <= 1) {
-        setTempoInput('0');
-      } else {
-        setTempoInput(tempoInput.slice(0, -1));
-      }
+      setTempoInput(tempoInput.slice(0, -1));
     } else if (tempoInput.length < 3) {
       if (tempoInput === '0') {
         setTempoInput(key);
@@ -276,7 +272,7 @@ export default function Metronome({ onActiveChange }: MetronomeProps) {
               readOnly
               value={tempo}
               onClick={() => {
-                setTempoInput(String(tempo));
+                setTempoInput('');
                 setIsCustomKeyboardOpen(true);
               }}
               className="tempo-input"
@@ -389,7 +385,7 @@ export default function Metronome({ onActiveChange }: MetronomeProps) {
       {isCustomKeyboardOpen && (
         <div className="custom-keyboard-overlay" onClick={handleCancel}>
           <div className="custom-keyboard" onClick={(e) => e.stopPropagation()}>
-            <div className="tempo-display">{tempoInput || '&nbsp;'}</div>
+            <div className="tempo-display">{tempoInput || '\u00A0'}</div>
             <div className="keyboard-row">
               <button onClick={() => handleKeyPress('1')}>1</button>
               <button onClick={() => handleKeyPress('2')}>2</button>
@@ -410,7 +406,7 @@ export default function Metronome({ onActiveChange }: MetronomeProps) {
               <button onClick={() => handleKeyPress('0')}>0</button>
               <button onClick={() => handleKeyPress('backspace')}>&lt;</button>
             </div>
-            <button className="done-btn" onClick={handleDone} disabled={tempoInput === '0'}>
+            <button className="done-btn" onClick={handleDone} disabled={!tempoInput || tempoInput === '0'}>
               Done
             </button>
           </div>
