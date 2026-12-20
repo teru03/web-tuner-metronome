@@ -12,7 +12,11 @@ interface Note {
   cents: number
 }
 
-export default function Tuner() {
+interface TunerProps {
+  onActiveChange?: (isActive: boolean) => void
+}
+
+export default function Tuner({ onActiveChange }: TunerProps) {
   const [a4, setA4] = useState(442)
   const [isAutoMode, setIsAutoMode] = useState(true)
   const [isTunerActive, setIsTunerActive] = useState(false)
@@ -33,6 +37,10 @@ export default function Tuner() {
   const notesWrapperRef = useRef<HTMLDivElement>(null)
 
   const noteStrings = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
+
+  useEffect(() => {
+    onActiveChange?.(isTunerActive)
+  }, [isTunerActive, onActiveChange])
 
   useEffect(() => {
     const savedA4 = localStorage.getItem('a4')

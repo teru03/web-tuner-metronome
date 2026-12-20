@@ -2,7 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-export default function Metronome() {
+interface MetronomeProps {
+  onActiveChange?: (isActive: boolean) => void
+}
+
+export default function Metronome({ onActiveChange }: MetronomeProps) {
   const [tempo, setTempo] = useState(80)
   const [isPlaying, setIsPlaying] = useState(false)
   const [noteResolution, setNoteResolution] = useState(2)
@@ -19,6 +23,10 @@ export default function Metronome() {
   const notesInQueueRef = useRef<Array<{note: number, time: number}>>([])
   const last16thNoteDrawnRef = useRef(-1)
   const isPlayingRef = useRef(false)
+
+  useEffect(() => {
+    onActiveChange?.(isPlaying)
+  }, [isPlaying, onActiveChange])
 
   useEffect(() => {
     setTempoInput(String(tempo))
